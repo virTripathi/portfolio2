@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
 import type { ContactPayload, ContactResponse } from '@portfolio/types';
@@ -16,29 +16,12 @@ export class ContactService {
       return { ok: true, message: 'Thanks for reaching out!' };
     }
 
-    const transport = this.createTransport();
+    const apiKey = this.config.get<string>('RESEND_API_KEY')?.trim();
+    const smtpUser = apiKey ? undefined : this.config.get<string>('SMTP_USER');
+    const to = this.config.get<string>('CONTACT_TO')?.trim() || smtpUser;
+    const from = this.config.get<string>('CONTACT_FROM')?.trim() || smtpUser;
 
-    if (!transport) {
-      // No mail credentials configured: log so local dev still works end-to-end.
-      this.logger.warn(
-        `SMTP not configured. Logging contact submission instead:\n${JSON.stringify(payload, null, 2)}`,
-      );
-      return {
-        ok: true,
-        message: 'Thanks for reaching out - I will get back to you soon.',
-      };
-    }
-
-    const to = this.config.get<string>('CONTACT_TO') ?? this.config.get<string>('SMTP_USER');
-    const from =
-      this.config.get<string>('CONTACT_FROM') ??
-      this.config.get<string>('SMTP_USER') ??
-      'no-reply@portfolio.local';
-
-    await transport.sendMail({
-      to,
-      from,
-      replyTo: payload.email,
+    const message = {
       subject: payload.subject
         ? `[Portfolio] ${payload.subject}`
         : `[Portfolio] New message from ${payload.name}`,
@@ -50,9 +33,37 @@ export class ContactService {
         ${payload.subject ? `<p><strong>Subject:</strong> ${escapeHtml(payload.subject)}</p>` : ''}
         <p style="white-space:pre-wrap">${escapeHtml(payload.message)}</p>
       `,
-    });
+    };
 
-    this.logger.log(`Contact email sent for ${payload.email}`);
+    try {
+      if (apiKey) {
+        if (!to || !from) throw new Error('Missing CONTACT_TO or CONTACT_FROM');
+        const response = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ ...message, to: [to], from, reply_to: payload.email }),
+          signal: AbortSignal.timeout(10_000),
+        });
+        if (!response.ok) throw new Error(`Resend HTTP ${response.status}`);
+      } else {
+        const transport = this.createTransport();
+        if (transport) {
+          await transport.sendMail({ ...message, to, from, replyTo: payload.email });
+        } else if (this.config.get('NODE_ENV') === 'development') {
+          this.logger.warn('Skipping email delivery in development.');
+        } else {
+          throw new Error('Missing email configuration');
+        }
+      }
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'Unknown error';
+      this.logger.error(`Contact delivery failed: ${reason}`);
+      throw new ServiceUnavailableException('Unable to send your message. Please try again later.');
+    }
+
     return { ok: true, message: 'Thanks for reaching out - I will get back to you soon.' };
   }
 
@@ -69,6 +80,7 @@ export class ContactService {
       host,
       port: Number(this.config.get<string>('SMTP_PORT') ?? 587),
       secure: this.config.get<string>('SMTP_SECURE') === 'true',
+      connectionTimeout: 10_000,
       auth: { user, pass },
     });
   }
