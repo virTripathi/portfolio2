@@ -9,6 +9,7 @@ import { Writings } from '@/components/sections/Writings';
 import { Education } from '@/components/sections/Education';
 import { Contact } from '@/components/sections/Contact';
 import { Footer } from '@/components/sections/Footer';
+import { Analytics } from "@vercel/analytics/next"
 
 export default function HomePage() {
   const { profile, experience, skills, projects, writings, education, features, githubUsername } =
@@ -41,6 +42,7 @@ export default function HomePage() {
         {sections.contact ? <Contact profile={profile} enabled={features.contactForm} /> : null}
       </main>
       <Footer profile={profile} />
+      <Analytics />
     </>
   );
 }
