@@ -1,5 +1,6 @@
 'use client';
 
+import { useMedia } from '@/lib/useMedia';
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useMotionValue, useSpring } from 'framer-motion';
 
@@ -13,7 +14,9 @@ type CursorState = {
  * interactive targets, and contextual labels on project tiles.
  */
 export function Cursor() {
-  const [active, setActive] = useState(false);
+  const active = useMedia(
+    '(min-width: 768px) and (pointer: fine) and (prefers-reduced-motion: no-preference)',
+  );
   const [visible, setVisible] = useState(false);
   const [pressed, setPressed] = useState(false);
   const [state, setState] = useState<CursorState>({ variant: 'default', label: '' });
@@ -27,13 +30,15 @@ export function Cursor() {
   const dotY = useSpring(y, { stiffness: 900, damping: 45 });
 
   useEffect(() => {
-    const fine = window.matchMedia('(pointer: fine)').matches;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!fine || reduced) return;
-
-    setActive(true);
-    document.documentElement.classList.add('has-custom-cursor');
-
+    if (!active) return;
+    let current: HTMLElement | null = null;
+    let shown = false;
+    targetRef.current = null;
+    setVisible(false);
+    setState({ variant: 'default', label: '' });
+    const invalidate = () => {
+      targetRef.current = null;
+    };
     const resolveTarget = (el: HTMLElement | null) => {
       if (!el) {
         targetRef.current = null;
@@ -65,7 +70,14 @@ export function Cursor() {
         'a, button, [data-cursor], [data-cursor-magnetic]',
       );
 
-      resolveTarget(target ?? null);
+      if (!shown) {
+        setVisible(true);
+        shown = true;
+      }
+      if ((target ?? null) !== current || (target && !targetRef.current)) {
+        current = target ?? null;
+        resolveTarget(current);
+      }
 
       // Magnetic pull toward the hovered element center (yasio-style).
       if (target && targetRef.current) {
@@ -76,10 +88,11 @@ export function Cursor() {
 
       x.set(clientX);
       y.set(clientY);
-      setVisible(true);
     };
 
     const onLeave = () => {
+      shown = false;
+      current = null;
       setVisible(false);
       targetRef.current = null;
       setState({ variant: 'default', label: '' });
@@ -87,19 +100,28 @@ export function Cursor() {
     const onDown = () => setPressed(true);
     const onUp = () => setPressed(false);
 
+    window.addEventListener('scroll', invalidate, true);
+    window.addEventListener('resize', invalidate);
     window.addEventListener('mousemove', onMove, { passive: true });
     document.addEventListener('mouseleave', onLeave);
     window.addEventListener('mousedown', onDown);
     window.addEventListener('mouseup', onUp);
 
     return () => {
-      document.documentElement.classList.remove('has-custom-cursor');
+      window.removeEventListener('scroll', invalidate, true);
+      window.removeEventListener('resize', invalidate);
       window.removeEventListener('mousemove', onMove);
       document.removeEventListener('mouseleave', onLeave);
       window.removeEventListener('mousedown', onDown);
       window.removeEventListener('mouseup', onUp);
     };
-  }, [x, y]);
+  }, [active, x, y]);
+
+  useEffect(() => {
+    if (!active || !visible) return;
+    document.documentElement.classList.add('has-custom-cursor');
+    return () => document.documentElement.classList.remove('has-custom-cursor');
+  }, [active, visible]);
 
   if (!active) return null;
 
@@ -110,7 +132,7 @@ export function Cursor() {
 
   return (
     <div
-      className="pointer-events-none fixed inset-0 z-[100] hidden md:block"
+      className="custom-cursor pointer-events-none fixed inset-0 z-[100] hidden md:block"
       style={{ opacity: visible ? 1 : 0 }}
       aria-hidden="true"
     >

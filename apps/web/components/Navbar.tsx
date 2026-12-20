@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { NavItem } from '@portfolio/types';
 
 export function Navbar({ items, brand }: { items: NavItem[]; brand: string }) {
   const [scrolled, setScrolled] = useState(false);
-  const [active, setActive] = useState<string>(items[0]?.id ?? '');
+  const [active, setActive] = useState('top');
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -26,12 +26,27 @@ export function Navbar({ items, brand }: { items: NavItem[]; brand: string }) {
       { rootMargin: '-45% 0px -50% 0px', threshold: 0 },
     );
 
+    const top = document.getElementById('top');
+    if (top) observer.observe(top);
     items.forEach(({ id }) => {
       const el = document.getElementById(id);
       if (el) observer.observe(el);
     });
     return () => observer.disconnect();
   }, [items]);
+
+  const toggle = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+        toggle.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', dismiss);
+    return () => document.removeEventListener('keydown', dismiss);
+  }, [menuOpen]);
 
   const initials = brand
     .split(' ')
@@ -51,6 +66,8 @@ export function Navbar({ items, brand }: { items: NavItem[]; brand: string }) {
       <nav className="container-page flex h-16 items-center justify-between">
         <a
           href="#top"
+          onClick={() => setMenuOpen(false)}
+          aria-current={active === 'top' ? 'location' : undefined}
           className="flex items-center gap-2 font-mono text-sm font-bold tracking-tight text-white"
         >
           <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-accent to-accent-2 text-base">
@@ -64,6 +81,7 @@ export function Navbar({ items, brand }: { items: NavItem[]; brand: string }) {
             <li key={item.id}>
               <a
                 href={`#${item.id}`}
+                aria-current={active === item.id ? 'location' : undefined}
                 data-cursor="link"
                 className={`relative rounded-full px-3 py-1.5 text-sm transition-colors ${
                   active === item.id ? 'text-white' : 'text-slate-400 hover:text-white'
@@ -82,16 +100,19 @@ export function Navbar({ items, brand }: { items: NavItem[]; brand: string }) {
           ))}
         </ul>
 
-        <a
-          href="#contact"
-          data-cursor="link"
-          className="hidden rounded-md border border-accent/40 bg-accent/10 px-4 py-1.5 text-sm font-medium text-accent transition-colors hover:bg-accent/20 md:inline-block"
-        >
-          Get in touch
-        </a>
+        {items.some((item) => item.id === 'contact') && (
+          <a
+            href="#contact"
+            data-cursor="link"
+            className="hidden rounded-md border border-accent/40 bg-accent/10 px-4 py-1.5 text-sm font-medium text-accent transition-colors hover:bg-accent/20 md:inline-block"
+          >
+            Get in touch
+          </a>
+        )}
 
         <button
           type="button"
+          ref={toggle}
           aria-label="Toggle menu"
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen((v) => !v)}
@@ -102,7 +123,9 @@ export function Navbar({ items, brand }: { items: NavItem[]; brand: string }) {
             <span
               className={`block h-0.5 w-5 bg-current transition-transform ${menuOpen ? 'translate-y-2 rotate-45' : ''}`}
             />
-            <span className={`block h-0.5 w-5 bg-current transition-opacity ${menuOpen ? 'opacity-0' : ''}`} />
+            <span
+              className={`block h-0.5 w-5 bg-current transition-opacity ${menuOpen ? 'opacity-0' : ''}`}
+            />
             <span
               className={`block h-0.5 w-5 bg-current transition-transform ${menuOpen ? '-translate-y-2 -rotate-45' : ''}`}
             />
@@ -122,6 +145,7 @@ export function Navbar({ items, brand }: { items: NavItem[]; brand: string }) {
               <li key={item.id}>
                 <a
                   href={`#${item.id}`}
+                  aria-current={active === item.id ? 'location' : undefined}
                   onClick={() => setMenuOpen(false)}
                   className={`block border-b border-white/5 py-3 text-sm ${
                     active === item.id ? 'text-accent' : 'text-slate-300'

@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
-import type { Profile } from '@portfolio/types';
+import { useState, useEffect, type FormEvent } from 'react';
+import isEmail from 'validator/lib/isEmail';
+import { contactLimits, type Profile } from '@portfolio/types';
 import { Section } from '@/components/Section';
 import { Reveal } from '@/components/Reveal';
 import { Icon } from '@/components/Icon';
@@ -10,12 +11,16 @@ import { sendContactMessage } from '@/lib/api';
 type Status = 'idle' | 'submitting' | 'success' | 'error';
 
 export function Contact({ profile, enabled }: { profile: Profile; enabled: boolean }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const [status, setStatus] = useState<Status>('idle');
+  const [errors, setErrors] = useState<Partial<Record<'name' | 'email' | 'message', string>>>({});
   const [feedback, setFeedback] = useState('');
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
+    if (status === 'submitting') return;
     const data = new FormData(form);
 
     const payload = {
@@ -25,9 +30,21 @@ export function Contact({ profile, enabled }: { profile: Profile; enabled: boole
       company: String(data.get('company') ?? ''), // honeypot
     };
 
-    if (!payload.name || !payload.email || !payload.message) {
+    const errors: Partial<Record<'name' | 'email' | 'message', string>> = {};
+    for (const field of ['name', 'message'] as const) {
+      const { min, max } = contactLimits[field];
+      const length = Array.from(payload[field]).length;
+      if (length < min || length > max) errors[field] = `Enter ${min} to ${max} characters.`;
+    }
+    if (!isEmail(payload.email) || payload.email.length > contactLimits.email.max) {
+      errors.email = 'Enter a valid email address.';
+    }
+    setErrors(errors);
+    const first = Object.keys(errors)[0];
+    if (first) {
       setStatus('error');
-      setFeedback('Please fill in your name, email, and message.');
+      setFeedback('Please check the highlighted fields.');
+      form.querySelector<HTMLElement>(`#${first}`)?.focus();
       return;
     }
 
@@ -51,18 +68,19 @@ export function Contact({ profile, enabled }: { profile: Profile; enabled: boole
       title="Let's build something"
       description="Have a role, a project, or just want to say hi? My inbox is open."
     >
-      <div className="grid gap-10 lg:grid-cols-[1fr_1.3fr]">
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1fr_1.3fr]">
         <Reveal from="left">
           <div className="space-y-5">
             <p className="text-slate-300">
-              The fastest way to reach me is by email, but the form works too.
+              The fastest way to reach me is by email.
+              {enabled && ready ? ' You can also use the form.' : ''}
             </p>
             <a
               href={`mailto:${profile.email}`}
               className="flex items-center gap-3 text-lg font-medium text-white transition-colors hover:text-accent"
             >
               <Icon name="mail" className="text-accent" />
-              {profile.email}
+              <span className="min-w-0 [overflow-wrap:anywhere]">{profile.email}</span>
             </a>
             {profile.phone ? (
               <a
@@ -90,43 +108,34 @@ export function Contact({ profile, enabled }: { profile: Profile; enabled: boole
           </div>
         </Reveal>
 
-        {enabled ? (
+        {enabled && ready ? (
           <Reveal from="right" delay={0.1}>
-            <form onSubmit={handleSubmit} className="card space-y-4 p-6" noValidate>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Name" name="name" type="text" placeholder="Jane Doe" required />
+            <form method="post" onSubmit={handleSubmit} className="card space-y-4 p-6" noValidate>
+              <fieldset disabled={status === 'submitting'} className="min-w-0 space-y-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field name="name" label="Name" placeholder="Jane Doe" error={errors.name} />
+                  <Field
+                    name="email"
+                    label="Email"
+                    placeholder="jane@company.com"
+                    error={errors.email}
+                  />
+                </div>
+                <input
+                  type="text"
+                  name="company"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  className="hidden"
+                />
                 <Field
-                  label="Email"
-                  name="email"
-                  type="email"
-                  placeholder="jane@company.com"
-                  required
-                />
-              </div>
-
-              {/* Honeypot - hidden from real users */}
-              <input
-                type="text"
-                name="company"
-                tabIndex={-1}
-                autoComplete="off"
-                aria-hidden="true"
-                className="hidden"
-              />
-
-              <div>
-                <label htmlFor="message" className="mb-1.5 block text-sm text-slate-400">
-                  Message
-                </label>
-                <textarea
-                  id="message"
                   name="message"
-                  rows={5}
-                  required
+                  label="Message"
                   placeholder="Tell me about your project or opportunity..."
-                  className="w-full resize-y rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3 text-sm text-white placeholder:text-slate-600 focus:border-accent/50 focus:outline-none focus:ring-1 focus:ring-accent/40"
+                  error={errors.message}
                 />
-              </div>
+              </fieldset>
 
               <button
                 type="submit"
@@ -154,31 +163,41 @@ export function Contact({ profile, enabled }: { profile: Profile; enabled: boole
 }
 
 function Field({
-  label,
   name,
-  type,
+  label,
   placeholder,
-  required,
+  error,
 }: {
+  name: 'name' | 'email' | 'message';
   label: string;
-  name: string;
-  type: string;
   placeholder: string;
-  required?: boolean;
+  error?: string;
 }) {
+  const props = {
+    id: name,
+    name,
+    placeholder,
+    required: true,
+    'aria-invalid': !!error,
+    'aria-describedby': error ? name + '-error' : undefined,
+    className:
+      'w-full rounded-xl border border-white/20 bg-white/[0.02] px-4 py-3 text-base text-white placeholder:text-slate-400 focus:outline-accent aria-invalid:border-rose-400',
+  };
   return (
-    <div>
-      <label htmlFor={name} className="mb-1.5 block text-sm text-slate-400">
+    <div className="min-w-0">
+      <label htmlFor={name} className="mb-1.5 block text-sm text-slate-300">
         {label}
       </label>
-      <input
-        id={name}
-        name={name}
-        type={type}
-        placeholder={placeholder}
-        required={required}
-        className="w-full rounded-xl border border-white/10 bg-white/[0.02] px-4 py-2.5 text-sm text-white placeholder:text-slate-600 focus:border-accent/50 focus:outline-none focus:ring-1 focus:ring-accent/40"
-      />
+      {name === 'message' ? (
+        <textarea {...props} rows={5} />
+      ) : (
+        <input {...props} type={name === 'email' ? 'email' : 'text'} autoComplete={name} />
+      )}
+      {error && (
+        <p id={name + '-error'} className="mt-1 text-sm text-rose-300">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

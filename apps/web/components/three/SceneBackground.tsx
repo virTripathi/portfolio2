@@ -1,7 +1,18 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useEffect, useState } from 'react';
+import { Component, type ReactNode } from 'react';
+import { useMedia } from '@/lib/useMedia';
+
+class SceneBoundary extends Component<{ children: ReactNode }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
 
 // three.js is heavy and DOM-only: load it on the client, after mount.
 const Scene = dynamic(() => import('./Scene'), { ssr: false });
@@ -21,21 +32,17 @@ function GradientFallback() {
  * content stays readable; reacts to scroll and pointer.
  */
 export function SceneBackground({ enabled }: { enabled: boolean }) {
-  const [render3d, setRender3d] = useState(false);
-
-  useEffect(() => {
-    if (!enabled) return;
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const isSmall = window.matchMedia('(max-width: 768px)').matches;
-    setRender3d(!prefersReduced && !isSmall);
-  }, [enabled]);
+  const render3d =
+    useMedia('(min-width: 769px) and (prefers-reduced-motion: no-preference)') && enabled;
 
   return (
     <div className="pointer-events-none fixed inset-0 -z-10" aria-hidden="true">
       <GradientFallback />
       {render3d ? (
         <div className="absolute inset-0 opacity-80">
-          <Scene />
+          <SceneBoundary>
+            <Scene />
+          </SceneBoundary>
         </div>
       ) : null}
       {/* Vignette to keep text legible over the scene. */}

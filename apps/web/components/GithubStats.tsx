@@ -9,20 +9,35 @@ export function GithubStats({ username }: { username: string }) {
   const [error, setError] = useState(false);
 
   useEffect(() => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12_000);
     let cancelled = false;
-    fetchGithubStats(username)
+    setError(false);
+    setStats(null);
+    fetchGithubStats(username, controller.signal)
       .then((data) => {
         if (!cancelled) setStats(data);
       })
       .catch(() => {
         if (!cancelled) setError(true);
-      });
+      })
+      .finally(() => clearTimeout(timeout));
     return () => {
+      clearTimeout(timeout);
+      controller.abort();
       cancelled = true;
     };
   }, [username]);
 
-  if (error) return null;
+  if (error)
+    return (
+      <a
+        className="text-accent underline"
+        href={`https://github.com/${encodeURIComponent(username)}`}
+      >
+        View @{username} on GitHub
+      </a>
+    );
 
   const items = [
     { label: 'Repositories', value: stats?.publicRepos },

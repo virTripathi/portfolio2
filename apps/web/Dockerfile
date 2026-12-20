@@ -1,15 +1,17 @@
-# Simple monorepo-aware build for the Next.js web app.
 FROM node:22-alpine AS build
 WORKDIR /app
-ARG NEXT_PUBLIC_API_URL=http://localhost:4000
-ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 COPY . .
-RUN npm install
+RUN npm ci --include=dev --no-audit
+
+ARG NEXT_PUBLIC_API_URL
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL DOCKER_BUILD=1
 RUN npm run build -w @portfolio/web
 
 FROM node:22-alpine AS runtime
 WORKDIR /app
-ENV NODE_ENV=production
-COPY --from=build /app ./
+ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
+COPY --chown=node:node --from=build /app/apps/web/.next/standalone ./
+COPY --chown=node:node --from=build /app/apps/web/.next/static ./apps/web/.next/static
+USER node
 EXPOSE 3000
-CMD ["npm", "run", "start", "-w", "@portfolio/web"]
+CMD ["node", "apps/web/server.js"]

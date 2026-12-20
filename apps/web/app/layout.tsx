@@ -1,22 +1,11 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter, JetBrains_Mono } from 'next/font/google';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/jetbrains-mono';
 import { siteConfig } from '@portfolio/content';
 import { themeToCssVars } from '@/lib/theme';
 import { SceneBackground } from '@/components/three/SceneBackground';
 import { Cursor } from '@/components/Cursor';
 import './globals.css';
-
-const inter = Inter({
-  subsets: ['latin'],
-  variable: '--font-sans',
-  display: 'swap',
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ['latin'],
-  variable: '--font-mono',
-  display: 'swap',
-});
 
 const { profile } = siteConfig;
 
@@ -50,7 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${jetbrainsMono.variable} dark`}
+      className="dark"
       style={themeToCssVars(siteConfig.theme) as React.CSSProperties}
     >
       <body>

@@ -1,28 +1,37 @@
 import { IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
-import type { ContactPayload } from '@portfolio/types';
+import { Transform } from 'class-transformer';
+import { contactLimits as limits, type ContactPayload } from '@portfolio/types';
+
+const Trim = () => Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
 
 export class ContactDto implements ContactPayload {
+  @Trim()
   @IsString()
-  @MinLength(2)
-  @MaxLength(100)
+  @MinLength(limits.name.min)
+  @MaxLength(limits.name.max)
   name!: string;
 
+  @Trim()
   @IsEmail()
-  @MaxLength(160)
+  @MaxLength(limits.email.max)
   email!: string;
 
   @IsOptional()
+  @Trim()
   @IsString()
-  @MaxLength(150)
+  @MaxLength(limits.subject.max)
   subject?: string;
 
+  @Trim()
   @IsString()
-  @MinLength(10)
-  @MaxLength(5000)
+  @MinLength(limits.message.min)
+  @MaxLength(limits.message.max)
   message!: string;
 
   /** Honeypot: bots fill this; real users never see it. */
   @IsOptional()
+  @Trim()
   @IsString()
+  @MaxLength(limits.company.max)
   company?: string;
 }

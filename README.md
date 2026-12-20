@@ -22,18 +22,18 @@ portfolio2/
 └─ package.json   # npm workspaces + scripts
 ```
 
-The web app imports content/types directly (compiled via `transpilePackages`). The API only imports `@portfolio/types` as type-only, so it needs no build step from the packages.
+The web app imports content/types directly (compiled via `transpilePackages`). The API loads shared validation limits from the compiled types workspace. Its build script compiles that workspace first.
 
 ## Prerequisites
 
-- Node.js >= 20 (tested on 22)
+- Node.js >= 22.14
 - npm >= 10
 
 ## Getting started
 
 ```bash
 # 1. Install all workspaces
-npm install
+npm ci
 
 # 2. Set up env files
 cp apps/web/.env.example apps/web/.env.local
@@ -67,7 +67,7 @@ Open [`packages/content/src/site.config.ts`](packages/content/src/site.config.ts
   - `sections.*` — show/hide individual sections (also removes them from the nav).
 - `githubUsername` — used by the GitHub stats widget.
 
-> Placeholders to replace: social URLs, `writings[].href`, and `githubUsername` (search for `TODO` in the config). Add your CV to `apps/web/public/Virat-Tripathi-CV.pdf` to enable the resume button.
+Set `profile.resumeUrl` to a publicly readable résumé URL. Empty writing lists and disabled sections are omitted from navigation.
 
 ## Environment variables
 
@@ -75,7 +75,7 @@ Open [`packages/content/src/site.config.ts`](packages/content/src/site.config.ts
 
 | Var | Description |
 | --- | --- |
-| `NEXT_PUBLIC_API_URL` | Base URL of the API (default `http://localhost:4000`). |
+| `NEXT_PUBLIC_API_URL` | Required API origin for production builds. Development defaults to `http://localhost:4000`. |
 
 **API** (`apps/api/.env`)
 
@@ -83,7 +83,8 @@ Open [`packages/content/src/site.config.ts`](packages/content/src/site.config.ts
 | --- | --- |
 | `PORT` | API port (default `4000`). |
 | `CORS_ORIGINS` | Comma-separated allowed origins. |
-| `SMTP_HOST/PORT/SECURE/USER/PASS` | SMTP credentials for the contact form. If empty, submissions are logged to the console (dev-friendly). |
+| `RESEND_API_KEY` | Takes priority. Set both CONTACT values and use an authorized sender. Leave blank for SMTP. |
+| `SMTP_HOST/PORT/SECURE/USER/PASS` | SMTP with TLS required. Use 465 with secure true or 587 with STARTTLS. Missing configuration skips delivery in development and returns 503 otherwise. |
 | `CONTACT_TO` / `CONTACT_FROM` | Recipient / sender for contact emails. |
 | `GITHUB_TOKEN` | Optional token to raise the GitHub API rate limit. |
 
@@ -101,4 +102,19 @@ npm run format      # prettier --write
 
 - **Web → Vercel**: set the project root to `apps/web` (or use the monorepo preset). Set `NEXT_PUBLIC_API_URL` to your deployed API URL.
 - **API → Render / Fly / Railway / VPS**: build with `npm run build -w @portfolio/api`, run `node apps/api/dist/main.js`, and set the env vars above (especially `CORS_ORIGINS` to your web origin).
-- **Docker (both)**: `docker compose up --build` brings up web (3000) and api (4000). Pass SMTP/GitHub secrets via your shell environment or an `.env` file next to `docker-compose.yml`.
+- **Docker (both)**: `docker compose up --build` brings up web (3000) and api (4000). Pass Resend or SMTP and GitHub secrets via your shell environment or an `.env` file next to `docker-compose.yml`.
+
+## Regression checks
+
+From the repository root on Node 22.14 or later, install the locked dependencies and run the local release checks.
+
+```sh
+npm ci
+npx playwright install chromium
+NEXT_PUBLIC_API_URL=http://127.0.0.1:4187 npm run check
+npm audit --omit=dev
+```
+
+Set `CHROME_CHANNEL=chrome` to use an installed Chrome instead of downloading Chromium. The browser suite starts the production web build on loopback port 3187 and a separate compiled Nest API on 4187. It uses simulated GitHub and email providers. Rebuild with the deployment API origin before publishing. Run `npm test` separately for service tests.
+
+For production, use an HTTPS API origin and allow the web origin in `CORS_ORIGINS`. Compose accepts both values from the shell. Set one mail provider and confirm receipt in a staging inbox. The API warns on incomplete configuration. The GitHub widget links to the profile when totals are unavailable or exceed five pages of 100 repositories. Rate counters remain local to one process. Review the report-only content policy in the browser console on staging before enforcement.

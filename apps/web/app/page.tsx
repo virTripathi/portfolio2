@@ -9,7 +9,7 @@ import { Writings } from '@/components/sections/Writings';
 import { Education } from '@/components/sections/Education';
 import { Contact } from '@/components/sections/Contact';
 import { Footer } from '@/components/sections/Footer';
-import { Analytics } from "@vercel/analytics/next"
+import { Analytics } from '@vercel/analytics/next';
 
 export default function HomePage() {
   const { profile, experience, skills, projects, writings, education, features, githubUsername } =
@@ -21,7 +21,7 @@ export default function HomePage() {
     <>
       <Navbar items={navItems} brand={profile.name} />
       <main>
-        <Hero profile={profile} />
+        <Hero profile={profile} sections={sections} />
 
         {sections.about ? (
           <About

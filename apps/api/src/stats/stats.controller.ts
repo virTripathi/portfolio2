@@ -7,7 +7,7 @@ export class StatsController {
 
   @Get()
   async getStats(@Query('username') username?: string) {
-    if (!username || !/^[a-zA-Z0-9-]{1,39}$/.test(username)) {
+    if (typeof username !== 'string' || !/^[a-zA-Z0-9-]{1,39}$/.test(username)) {
       throw new BadRequestException('A valid GitHub username is required.');
     }
     return this.statsService.getGithubStats(username);

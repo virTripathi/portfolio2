@@ -31,8 +31,16 @@ export function Reveal({ children, className, delay = 0, from = 'up', as = 'div'
   return (
     <MotionTag
       className={className}
-      initial={reduceMotion ? { opacity: 0 } : { opacity: 0, ...offset }}
-      whileInView={{ opacity: 1, x: 0, y: 0 }}
+      initial={false}
+      whileInView={
+        reduceMotion
+          ? undefined
+          : {
+              opacity: [0.75, 1],
+              x: [offset.x ?? 0, 0],
+              y: [offset.y ?? 0, 0],
+            }
+      }
       viewport={{ once: true, margin: '-80px' }}
       transition={{ duration: 0.55, delay, ease: [0.21, 0.47, 0.32, 0.98] }}
     >
@@ -54,11 +62,10 @@ export function Stagger({
   return (
     <motion.div
       className={className}
-      initial="hidden"
+      initial={false}
       whileInView="show"
       viewport={{ once: true, margin: '-60px' }}
       variants={{
-        hidden: {},
         show: {
           transition: { staggerChildren: 0.08, delayChildren },
         },
@@ -75,8 +82,9 @@ export function StaggerItem({ children, className }: { children: ReactNode; clas
     <motion.div
       className={className}
       variants={{
-        hidden: reduceMotion ? { opacity: 0 } : { opacity: 0, y: 16 },
-        show: { opacity: 1, y: 0, transition: { duration: 0.5, ease: 'easeOut' } },
+        show: reduceMotion
+          ? {}
+          : { opacity: [0.75, 1], y: [12, 0], transition: { duration: 0.5, ease: 'easeOut' } },
       }}
     >
       {children}

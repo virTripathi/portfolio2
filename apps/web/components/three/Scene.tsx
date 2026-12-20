@@ -5,8 +5,9 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { Icosahedron, Points, PointMaterial } from '@react-three/drei';
 import * as THREE from 'three';
 
-const ACCENT = '#a5b0ec';
-const ACCENT_2 = '#7681c9';
+import { siteConfig } from '@portfolio/content';
+
+const { accent: ACCENT, accentSecondary: ACCENT_2 } = siteConfig.theme;
 
 /** Shared, mutable scroll progress (0..1) updated outside the render loop. */
 function useScrollProgress() {
@@ -76,7 +77,11 @@ function Crystal({ scroll }: { scroll: React.MutableRefObject<number> }) {
     target.x = THREE.MathUtils.lerp(target.x, -y * 0.25 + scroll.current * Math.PI * 0.6, 0.04);
     target.z += delta * 0.02;
     // Drift slightly as the user scrolls.
-    group.current.position.y = THREE.MathUtils.lerp(group.current.position.y, 0.4 - scroll.current * 2.4, 0.05);
+    group.current.position.y = THREE.MathUtils.lerp(
+      group.current.position.y,
+      0.4 - scroll.current * 2.4,
+      0.05,
+    );
   });
 
   return (
@@ -106,6 +111,7 @@ export default function Scene() {
   const scroll = useScrollProgress();
   return (
     <Canvas
+      fallback={<></>}
       camera={{ position: [0, 0, 7], fov: 45 }}
       dpr={[1, 1.5]}
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}

@@ -10,7 +10,8 @@
     "./writings/*": "./writings/*"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings=0"
   },
   "dependencies": {
     "@portfolio/types": "*"

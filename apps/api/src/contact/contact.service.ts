@@ -9,6 +9,15 @@ export class ContactService {
 
   constructor(private readonly config: ConfigService) {}
 
+  onModuleInit() {
+    const ready = this.config.get<string>('RESEND_API_KEY')?.trim()
+      ? ['CONTACT_TO', 'CONTACT_FROM']
+      : ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS'];
+    if (ready.some((key) => !this.config.get<string>(key)?.trim())) {
+      this.logger.warn('Contact delivery is not configured. Check mail provider settings.');
+    }
+  }
+
   async send(payload: ContactPayload): Promise<ContactResponse> {
     // Honeypot tripped -> pretend success, drop silently.
     if (payload.company && payload.company.trim().length > 0) {
@@ -47,20 +56,29 @@ export class ContactService {
           body: JSON.stringify({ ...message, to: [to], from, reply_to: payload.email }),
           signal: AbortSignal.timeout(10_000),
         });
-        if (!response.ok) throw new Error(`Resend HTTP ${response.status}`);
+        const receipt = response.ok ? ((await response.json()) as { id?: string }) : null;
+        if (!receipt?.id || typeof receipt.id !== 'string')
+          throw new Error('Resend did not accept email');
       } else {
         const transport = this.createTransport();
         if (transport) {
-          await transport.sendMail({ ...message, to, from, replyTo: payload.email });
+          const receipt = await transport.sendMail({
+            ...message,
+            to,
+            from,
+            replyTo: payload.email,
+          });
+          if (!receipt.accepted?.length) throw new Error('No accepted recipient');
         } else if (this.config.get('NODE_ENV') === 'development') {
           this.logger.warn('Skipping email delivery in development.');
         } else {
           throw new Error('Missing email configuration');
         }
       }
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : 'Unknown error';
-      this.logger.error(`Contact delivery failed: ${reason}`);
+    } catch {
+      this.logger.error(
+        `Contact delivery failed via ${apiKey ? 'Resend' : 'SMTP'}. Check provider settings and availability.`,
+      );
       throw new ServiceUnavailableException('Unable to send your message. Please try again later.');
     }
 
@@ -80,7 +98,10 @@ export class ContactService {
       host,
       port: Number(this.config.get<string>('SMTP_PORT') ?? 587),
       secure: this.config.get<string>('SMTP_SECURE') === 'true',
-      connectionTimeout: 10_000,
+      connectionTimeout: 5000,
+      greetingTimeout: 5000,
+      socketTimeout: 10_000,
+      requireTLS: true,
       auth: { user, pass },
     });
   }

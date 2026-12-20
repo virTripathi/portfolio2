@@ -1,6 +1,6 @@
 /**
  * Shared, framework-agnostic types for the portfolio.
- * Imported by both `apps/web` (values + types) and `apps/api` (type-only).
+ * Imported by both `apps/web` and `apps/api`.
  */
 
 export type IconName =
@@ -144,6 +144,14 @@ export interface SiteConfig {
   /** GitHub username used by the live-stats widget. */
   githubUsername?: string;
 }
+
+export const contactLimits = {
+  name: { min: 2, max: 100 },
+  email: { max: 160 },
+  message: { min: 10, max: 5000 },
+  subject: { max: 150 },
+  company: { max: 150 },
+} as const;
 
 /** Payload accepted by the NestJS `POST /contact` endpoint. */
 export interface ContactPayload {

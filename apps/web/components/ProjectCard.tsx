@@ -1,5 +1,6 @@
 'use client';
 
+import { useMedia } from '@/lib/useMedia';
 import { useRef, useState } from 'react';
 import { motion, useMotionValue, useSpring } from 'framer-motion';
 import type { Project } from '@portfolio/types';
@@ -8,10 +9,12 @@ import { Icon } from '@/components/Icon';
 const TILT = 10;
 
 /**
- * yasio.dev/#work-style project tile: 3D tilt on pointer, slow spin while
- * hovered, and a contextual cursor label ("Spinning" / "→").
+ * Linked projects tilt on fine pointers when motion is enabled.
  */
 export function ProjectCard({ project, index }: { project: Project; index: number }) {
+  const interactive =
+    useMedia('(pointer: fine) and (prefers-reduced-motion: no-preference)') &&
+    !!project.links?.length;
   const ref = useRef<HTMLElement>(null);
   const [hovered, setHovered] = useState(false);
 
@@ -41,19 +44,20 @@ export function ProjectCard({ project, index }: { project: Project; index: numbe
   return (
     <motion.article
       ref={ref}
-      data-cursor="label"
-      data-cursor-label={hovered ? '→' : 'view'}
-      data-cursor-magnetic
-      onMouseEnter={() => setHovered(true)}
-      onMouseMove={onMove}
+      onMouseEnter={() => setHovered(interactive)}
+      onMouseMove={interactive ? onMove : undefined}
       onMouseLeave={onLeave}
       style={{
-        rotateX: smoothRotateX,
-        rotateY: smoothRotateY,
+        rotateX: interactive ? smoothRotateX : 0,
+        rotateY: interactive ? smoothRotateY : 0,
         transformStyle: 'preserve-3d',
       }}
-      animate={{ rotateZ: hovered ? [0, 1.5, -1.5, 0] : 0 }}
-      transition={hovered ? { rotateZ: { duration: 4, repeat: Infinity, ease: 'easeInOut' } } : { duration: 0.3 }}
+      animate={{ rotateZ: interactive && hovered ? [0, 1.5, -1.5, 0] : 0 }}
+      transition={
+        hovered
+          ? { rotateZ: { duration: 4, repeat: Infinity, ease: 'easeInOut' } }
+          : { duration: 0.3 }
+      }
       className="card group relative flex h-full min-h-[280px] flex-col justify-between overflow-hidden p-6"
     >
       {/* Corner index — yasio-style numbering */}
@@ -71,7 +75,9 @@ export function ProjectCard({ project, index }: { project: Project; index: numbe
           ) : null}
         </div>
 
-        <p className="font-mono text-xs uppercase tracking-widest text-accent/70">{project.tagline}</p>
+        <p className="font-mono text-xs uppercase tracking-widest text-accent/70">
+          {project.tagline}
+        </p>
         <p className="mt-3 text-sm leading-relaxed text-slate-400">{project.description}</p>
 
         {project.highlights?.length ? (
@@ -95,13 +101,15 @@ export function ProjectCard({ project, index }: { project: Project; index: numbe
           ))}
         </div>
 
-        <span
-          className={`shrink-0 font-mono text-[10px] uppercase tracking-[0.3em] transition-opacity duration-300 ${
-            hovered ? 'text-accent opacity-100' : 'text-slate-600 opacity-0'
-          }`}
-        >
-          Spinning
-        </span>
+        {interactive && (
+          <span
+            className={`shrink-0 font-mono text-[10px] uppercase tracking-[0.3em] transition-opacity duration-300 ${
+              hovered ? 'text-accent opacity-100' : 'text-slate-600 opacity-0'
+            }`}
+          >
+            Spinning
+          </span>
+        )}
       </div>
 
       {project.links?.length ? (

@@ -1,40 +1,40 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import type { Profile } from '@portfolio/types';
+import { useMedia } from '@/lib/useMedia';
+import { AnimatePresence, motion } from 'framer-motion';
+import type { Profile, FeatureFlags } from '@portfolio/types';
 import { Icon } from '@/components/Icon';
 
-export function Hero({ profile }: { profile: Profile }) {
+export function Hero({
+  profile,
+  sections,
+}: {
+  profile: Profile;
+  sections: FeatureFlags['sections'];
+}) {
   const roles = profile.roles?.length ? profile.roles : [profile.role];
   const [index, setIndex] = useState(0);
-  const reduceMotion = useReducedMotion();
+  const allowMotion = useMedia('(prefers-reduced-motion: no-preference)');
 
   useEffect(() => {
-    if (roles.length <= 1) return;
+    if (!allowMotion || roles.length <= 1) return;
     const id = setInterval(() => setIndex((i) => (i + 1) % roles.length), 2600);
     return () => clearInterval(id);
-  }, [roles.length]);
+  }, [roles.length, allowMotion]);
 
   return (
     <section id="top" className="relative flex min-h-screen items-center pt-16">
       <div className="container-page">
-        <motion.div
-          initial={reduceMotion ? false : { opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, ease: 'easeOut' }}
-          className="max-w-3xl"
-        >
-          <span className="section-eyebrow font-mono normal-case tracking-normal">
-            Start /&gt;
-          </span>
+        <div className="max-w-3xl">
+          <span className="section-eyebrow font-mono normal-case tracking-normal">Start /&gt;</span>
 
           <h1 className="mt-4 text-4xl font-bold tracking-tight text-white sm:text-6xl">
             Hi, I&apos;m {profile.name}.
           </h1>
 
           <div className="mt-4 flex h-10 items-center text-2xl font-semibold sm:h-12 sm:text-3xl">
-            <AnimatePresence mode="wait">
+            <AnimatePresence initial={false} mode="wait">
               <motion.span
                 key={roles[index]}
                 initial={{ opacity: 0, y: 14 }}
@@ -51,12 +51,16 @@ export function Hero({ profile }: { profile: Profile }) {
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-slate-400">{profile.tagline}</p>
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <a href="#projects" data-cursor="link" className="btn-primary">
-              View my work
-            </a>
-            <a href="#contact" data-cursor="link" className="btn-ghost">
-              Contact me
-            </a>
+            {sections.projects && (
+              <a href="#projects" data-cursor="link" className="btn-primary">
+                View my work
+              </a>
+            )}
+            {sections.contact && (
+              <a href="#contact" data-cursor="link" className="btn-ghost">
+                Contact me
+              </a>
+            )}
             {profile.resumeUrl ? (
               <a
                 href={profile.resumeUrl}
@@ -85,18 +89,20 @@ export function Hero({ profile }: { profile: Profile }) {
               </a>
             ))}
           </div>
-        </motion.div>
+        </div>
       </div>
 
-      <a
-        href="#about"
-        aria-label="Scroll to about"
-        className="absolute bottom-8 left-1/2 hidden -translate-x-1/2 text-slate-500 transition-colors hover:text-white sm:block"
-      >
-        <span className="flex h-10 w-6 items-start justify-center rounded-full border border-white/20 p-1.5">
-          <span className="h-2 w-1 animate-bounce rounded-full bg-current" />
-        </span>
-      </a>
+      {sections.about && (
+        <a
+          href="#about"
+          aria-label="Scroll to about"
+          className="absolute bottom-8 left-1/2 hidden -translate-x-1/2 text-slate-500 transition-colors hover:text-white sm:block"
+        >
+          <span className="flex h-10 w-6 items-start justify-center rounded-full border border-white/20 p-1.5">
+            <span className="h-2 w-1 animate-bounce rounded-full bg-current" />
+          </span>
+        </a>
+      )}
     </section>
   );
 }

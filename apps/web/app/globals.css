@@ -7,8 +7,8 @@
   --accent: 165 176 236;
   --accent-2: 118 129 201;
   --bg: 10 11 18;
-  --font-sans: 'Inter', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
 }
 
 @layer base {
@@ -47,9 +47,17 @@
   }
 
   /* Hide the native cursor only when the custom cursor is active on fine pointers. */
-  html.has-custom-cursor,
-  html.has-custom-cursor * {
-    cursor: none !important;
+  @media (min-width: 768px) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    html.has-custom-cursor,
+    html.has-custom-cursor * {
+      cursor: none !important;
+    }
+    html.has-custom-cursor :is(input, textarea) {
+      cursor: text !important;
+    }
+    body:has(:is(input, textarea):hover) .custom-cursor {
+      display: none;
+    }
   }
 }
 

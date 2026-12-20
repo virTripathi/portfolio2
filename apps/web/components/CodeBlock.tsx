@@ -26,7 +26,12 @@ export function CodeWindow({
         <span className="h-3 w-3 rounded-full bg-white/15" />
         <span className="ml-3 font-mono text-xs text-slate-500">{filename}</span>
       </div>
-      <pre className="overflow-x-auto p-5 font-mono text-[13px] leading-relaxed sm:text-sm">
+      <pre
+        tabIndex={0}
+        role="region"
+        aria-label={filename}
+        className="focus-visible:outline-accent focus-visible:outline-offset-[-3px] overflow-x-auto p-5 font-mono text-[13px] leading-relaxed sm:text-sm"
+      >
         <code>{children}</code>
       </pre>
     </div>

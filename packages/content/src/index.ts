@@ -31,7 +31,9 @@ export function getNavItems(config: SiteConfig = siteConfig): NavItem[] {
   ];
 
   return order
-    .filter((id) => config.features.sections[id])
+    .filter(
+      (id) => config.features.sections[id] && (id !== 'writings' || config.writings.length > 0),
+    )
     .map((id) => ({ id, label: SECTION_LABELS[id] }));
 }
 

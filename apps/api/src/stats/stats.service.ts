@@ -24,6 +24,7 @@ interface GithubRepo {
 export class StatsService {
   private readonly logger = new Logger(StatsService.name);
   private readonly cache = new Map<string, CacheEntry>();
+  private readonly pending = new Map<string, Promise<GithubStats>>();
   private readonly ttlMs = 30 * 60 * 1000; // 30 minutes
 
   constructor(private readonly config: ConfigService) {}
@@ -35,9 +36,24 @@ export class StatsService {
       return cached.data;
     }
 
-    const data = await this.fetchFromGithub(username);
-    this.cache.set(key, { data, expiresAt: Date.now() + this.ttlMs });
-    return data;
+    const pending = this.pending.get(key);
+    if (pending) return pending;
+    if (this.pending.size >= 8) throw new HttpException('Stats temporarily unavailable', 503);
+
+    const request = this.fetchFromGithub(username);
+    this.pending.set(key, request);
+    try {
+      const data = await request;
+      const now = Date.now();
+      for (const [name, entry] of this.cache) {
+        if (entry.expiresAt <= now) this.cache.delete(name);
+      }
+      if (this.cache.size >= 32) this.cache.delete(this.cache.keys().next().value!);
+      this.cache.set(key, { data, expiresAt: now + this.ttlMs });
+      return data;
+    } finally {
+      this.pending.delete(key);
+    }
   }
 
   private async fetchFromGithub(username: string): Promise<GithubStats> {
@@ -49,8 +65,10 @@ export class StatsService {
     if (token) headers.Authorization = `Bearer ${token}`;
 
     try {
+      const signal = AbortSignal.timeout(8000);
       const userRes = await fetch(`https://api.github.com/users/${encodeURIComponent(username)}`, {
         headers,
+        signal,
       });
       if (!userRes.ok) {
         throw new HttpException(
@@ -60,11 +78,29 @@ export class StatsService {
       }
       const user = (await userRes.json()) as GithubUser;
 
-      const reposRes = await fetch(
-        `https://api.github.com/users/${encodeURIComponent(username)}/repos?per_page=100&sort=updated`,
-        { headers },
-      );
-      const repos = reposRes.ok ? ((await reposRes.json()) as GithubRepo[]) : [];
+      // Bound upstream work. Never publish a partial sum as a lifetime total.
+      const repos: GithubRepo[] = [];
+      const pages = Math.ceil(user.public_repos / 100);
+      if (!Number.isSafeInteger(user.public_repos) || pages > 5 || user.public_repos < 0) {
+        throw new HttpException('Repository totals unavailable', 502);
+      }
+      for (let page = 1; page <= pages; page++) {
+        const response = await fetch(
+          `https://api.github.com/users/${encodeURIComponent(username)}/repos?per_page=100&page=${page}&sort=full_name`,
+          { headers, signal },
+        );
+        if (!response.ok) throw new HttpException('Repository totals unavailable', 502);
+        const batch = await response.json();
+        if (
+          !Array.isArray(batch) ||
+          batch.some((repo) => !Number.isSafeInteger(repo.stargazers_count))
+        ) {
+          throw new HttpException('Invalid repository data', 502);
+        }
+        repos.push(...batch);
+      }
+      if (repos.length !== user.public_repos)
+        throw new HttpException('Incomplete repository data', 502);
 
       const totalStars = repos.reduce((sum, r) => sum + (r.stargazers_count ?? 0), 0);
 

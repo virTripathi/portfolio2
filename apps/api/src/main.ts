@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import type { Request, Response, NextFunction } from 'express';
 import { NestFactory } from '@nestjs/core';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -13,8 +14,17 @@ async function bootstrap() {
     .map((o) => o.trim())
     .filter(Boolean);
 
+  const express = app.getHttpAdapter().getInstance();
+  express.disable('x-powered-by');
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.set('Referrer-Policy', 'no-referrer');
+    next();
+  });
+
   app.enableCors({
     origin: corsOrigins,
+    exposedHeaders: ['Retry-After'],
     methods: ['GET', 'POST'],
   });
 
@@ -27,7 +37,9 @@ async function bootstrap() {
   );
 
   const port = Number(config.get<string>('PORT') ?? 4000);
-  await app.listen(port);
+  const bindHost = config.get<string>('BIND_HOST');
+  if (bindHost) await app.listen(port, bindHost);
+  else await app.listen(port);
   Logger.log(`API listening on http://localhost:${port}`, 'Bootstrap');
 }
 
